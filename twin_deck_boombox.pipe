@@ -1,0 +1,137 @@
+# 1980s twin-deck radio cassette recorder ("boombox"). Metres, Z up, front faces -y.
+
+# ---------- helpers ----------
+# rounded rectangle slab facing the front, spanning depth y0..y1
+def _slab(w, h, x, z, y0, y1, r=0) = extrude2d(rect2d(w, h, r=r), 0, y1 - y0) | rot(90, 0, 0) | move(x, y1, z)
+# flat shape (x,z points) standing out of a front surface at y
+def _shape(pts, x, y, z, d=0.0012) = extrude2d(pts, 0, d) | rot(90, 0, 0) | move(x, y, z)
+# lettering on a front surface at y
+def _txt(s, size, x, y, z) = text3d(s, size, 0.0012) | rot(90, 0, 0) | move(x, y, z)
+
+_zc = 0.182                 # middle height of the case
+_front = -0.085             # front of the case
+_fp = -0.090                # front of the silver faceplate
+_spk = [-0.245, 0.245]      # speaker centres
+_deck = [-0.072, 0.072]     # deck centres
+_zd = 0.176
+
+# ---------- case ----------
+_shell = extrude2d(rect2d(0.72, 0.34, r=0.038), 0, 0.17) | fillet(rim, 0.012, segs=4) | rot(90, 0, 0) | move(0, 0.085, _zc)
+_holes = join([cyl(0.094, 0.07, axis=y, segs=64, at=(x, _front, 0.150)) for x in _spk],
+              [cyl(0.031, 0.04, axis=y, segs=48, at=(x + (0.040 if x > 0 else -0.040), _front, 0.289)) for x in _spk])
+case = _shell | cut([cyl(0.094, 0.07, axis=y, segs=64, at=(x, _front, 0.150)) for x in _spk]) | cut([_slab(0.126, 0.092, x, _zd, -0.11, -0.055) for x in _deck]) | mat("plastic", color=(0.055,0.055,0.065), roughness=0.32)
+
+faceplate = _slab(0.690, 0.310, 0, _zc, _fp, -0.083, 0.024) | cut([cyl(0.097, 0.05, axis=y, segs=64, at=(x, _front, 0.150)) for x in _spk]) | cut([_slab(0.128, 0.094, x, _zd, -0.11, -0.06) for x in _deck]) | mat("brushed_aluminum", color=(0.74,0.75,0.77), metallic=1, roughness=0.38)
+
+feet = box(0.07, 0.11, 0.014, z0=0, at=[(-0.27, 0, 0), (0.27, 0, 0)]) | mat("rubber", color=(0.03,0.03,0.03))
+
+# ---------- speakers ----------
+_cone = revolve([(0.020,-0.026), (0.081,-0.002), (0.081,-0.007), (0.020,-0.031), (0.020,-0.026)], segs=64) | rot(90, 0, 0)
+cones = join(_cone | move(_spk[0], -0.070, 0.150), _cone | move(_spk[1], -0.070, 0.150)) | mat("paper_cone", color=(0.075,0.075,0.08), roughness=0.75)
+caps = join([sphere(0.027, segs=40) | scale(1, 0.5, 1) | move(x, -0.046, 0.150) for x in _spk]) | mat("cap_plastic", color=(0.05,0.05,0.055), roughness=0.3)
+surrounds = join([torus(0.083, 0.0065, segs=72) | rot(90, 0, 0) | move(x, -0.073, 0.150) for x in _spk]) | mat("rubber", color=(0.025,0.025,0.028))
+trims = join([pipe(0.104, 0.094, 0.010, segs=72) | rot(90, 0, 0) | move(x, _fp - 0.003, 0.150) for x in _spk]) | mat("chrome", roughness=0.16)
+grilles = join([torus(r, 0.0013, segs=72) | rot(90, 0, 0) | move(x, _fp - 0.004, 0.150) for x in _spk for r in [0.040, 0.056, 0.072, 0.086]],
+               [box(0.194, 0.0022, 0.0022) | rot(0, a, 0) | move(x, _fp - 0.0042, 0.150) for x in _spk for a in [0, 45, 90, 135]]) | mat("steel", color=(0.62,0.63,0.65), metallic=1, roughness=0.3)
+badges = join([cyl(0.017, 0.005, axis=y, segs=40, at=(x, _fp - 0.0065, 0.150)) for x in _spk]) | mat("chrome", roughness=0.12)
+
+# tweeters, outboard at the top
+_tx = [-0.285, 0.285]
+tweeter_rings = join([pipe(0.032, 0.023, 0.008, segs=48) | rot(90, 0, 0) | move(x, _fp - 0.002, 0.289) for x in _tx]) | mat("chrome", roughness=0.16)
+tweeter_domes = join([sphere(0.023, segs=40) | scale(1, 0.35, 1) | move(x, _fp - 0.001, 0.289) for x in _tx]) | mat("black_plastic", color=(0.04,0.04,0.045), roughness=0.22)
+
+# ---------- level meters ----------
+_mx = [-0.196, 0.196]
+meter_frames = join([_slab(0.078, 0.046, x, 0.289, _fp - 0.004, _fp + 0.001, 0.006) for x in _mx]) | mat("black_plastic", color=(0.03,0.03,0.035))
+meter_faces = join([_slab(0.068, 0.036, x, 0.289, _fp - 0.0052, _fp - 0.003, 0.003) for x in _mx]) | mat("meter_card", color=(0.95,0.88,0.64), roughness=0.6, emissive=(1.0,0.82,0.5), emission=0.12)
+def _tick(x, a) = box(0.0012, 0.0012, 0.0055) | move(0, 0, 0.031) | rot(0, a, 0) | move(x, _fp - 0.0056, 0.264)
+meter_marks = join([_tick(x, a) for x in _mx for a in [-36, -24, -12, 0, 12]],
+                   [_txt("VU " + ("L" if x < 0 else "R"), 0.0068, x, _fp - 0.0051, 0.2765) for x in _mx]) | mat("ink", color=(0.05,0.05,0.05))
+meter_red = join([_tick(x, a) for x in _mx for a in [24, 36]],
+                 [box(0.0012, 0.0012, 0.020) | move(0, 0, 0.010) | rot(0, a, 0) | move(x, _fp - 0.0068, 0.283) for x, a in zip(_mx, [-18, 10])]) | mat("red_plastic", color=(0.85,0.05,0.04))
+
+# ---------- knobs ----------
+_kx = [-0.116, -0.058, 0, 0.058, 0.116]
+knob_skirts = join([cyl(0.0155, 0.008, axis=y, segs=40, at=(x, _fp - 0.003, 0.318)) for x in _kx]) | mat("black_plastic", color=(0.03,0.03,0.035))
+knob_caps = join([cyl(0.012, 0.018, axis=y, segs=40, at=(x, _fp - 0.012, 0.318)) for x in _kx]) | mat("chrome", roughness=0.24)
+knob_marks = join([box(0.0022, 0.0016, 0.010) | move(0, 0, 0.0055) | rot(0, a, 0) | move(x, _fp - 0.0214, 0.318) for x, a in zip(_kx, [40, -10, 25, 0, -55])]) | mat("ink", color=(0.05,0.05,0.05))
+
+# ---------- radio dial ----------
+dial_bezel = _slab(0.286, 0.050, 0, 0.2625, _fp - 0.003, _fp + 0.001, 0.006) | mat("chrome", roughness=0.2)
+dial = _slab(0.276, 0.040, 0, 0.2625, _fp - 0.0042, _fp - 0.002, 0.003) | mat("dial_black", color=(0.02,0.03,0.035), roughness=0.12)
+_fm = ["88", "92", "96", "100", "104", "108"]
+_am = ["540", "600", "700", "900", "1200", "1600"]
+dial_text = join([_txt("FM", 0.0085, -0.123, _fp - 0.0041, 0.2725), _txt("AM", 0.0085, -0.123, _fp - 0.0041, 0.2525), _txt("MHZ", 0.006, 0.122, _fp - 0.0041, 0.2725), _txt("KHZ", 0.006, 0.122, _fp - 0.0041, 0.2525)],
+                 [_txt(_fm[i], 0.0085, -0.085 + i * 0.034, _fp - 0.0041, 0.2725) for i in range(6)],
+                 [_txt(_am[i], 0.0075, -0.085 + i * 0.034, _fp - 0.0041, 0.2525) for i in range(6)],
+                 [box(0.0008, 0.0012, 0.004) | move(-0.095 + i * 0.0068, _fp - 0.0045, 0.2625) for i in range(29)]) | mat("dial_ink", color=(0.95,0.9,0.7), emissive=(1.0,0.85,0.5), emission=0.7)
+needle = box(0.0022, 0.0022, 0.038) | move(0.034, _fp - 0.0054, 0.2625) | mat("needle", color=(1.0,0.1,0.05), emissive=(1.0,0.1,0.05), emission=1.0)
+
+# ---------- cassette decks ----------
+_yc = -0.070
+cassette_shells = join([_slab(0.104, 0.068, x, _zd - 0.004, -0.076, -0.064, 0.005) for x in _deck]) | mat("smoke_plastic", color=(0.40,0.38,0.35), roughness=0.3, emissive=(0.5,0.45,0.4), emission=0.10)
+label_a = _slab(0.092, 0.040, _deck[0], _zd + 0.004, -0.0772, -0.075, 0.003) | cut(_slab(0.060, 0.018, _deck[0], _zd - 0.001, -0.09, -0.06, 0.008)) | mat("paper", color=(0.93,0.89,0.78), roughness=0.8, emissive=(0.9,0.85,0.72), emission=0.14)
+label_b = _slab(0.092, 0.040, _deck[1], _zd + 0.004, -0.0772, -0.075, 0.003) | cut(_slab(0.060, 0.018, _deck[1], _zd - 0.001, -0.09, -0.06, 0.008)) | mat("paper_b", color=(0.93,0.89,0.78), roughness=0.8, emissive=(0.9,0.85,0.72), emission=0.14)
+label_stripes = join([_slab(0.092, 0.0035, x, _zd + 0.0205, -0.0778, -0.076) for x in _deck]) | mat("stripe", color=(0.88,0.36,0.07), roughness=0.6)
+label_text = join(_txt("MIX TAPE 85", 0.0065, _deck[0], -0.0772, _zd + 0.0105), _txt("C-90  BLANK", 0.0065, _deck[1], -0.0772, _zd + 0.0105)) | mat("ink", color=(0.06,0.06,0.12))
+hubs = join([pipe(0.0085, 0.0048, 0.003, segs=32) | rot(90, 0, 0) | move(x + s * 0.0205, -0.0775, _zd - 0.001) for x in _deck for s in [-1, 1]],
+            [box(0.0024, 0.003, 0.0028) | move(0, 0, 0.0040) | rot(0, a, 0) | move(x + s * 0.0205, -0.0775, _zd - 0.001) for x in _deck for s in [-1, 1] for a in [0, 60, 120, 180, 240, 300]]) | mat("white_plastic", color=(0.92,0.92,0.9))
+tape = join([_slab(0.022, 0.012, x, _zd - 0.001, -0.0767, -0.0755) for x in _deck],
+            [_slab(0.062, 0.010, x, _zd - 0.032, -0.0772, -0.0755, 0.002) for x in _deck]) | mat("tape", color=(0.24,0.13,0.08), roughness=0.35)
+
+# smoked doors: frame plus clear window
+def _door(x) = _slab(0.132, 0.098, x, _zd, _fp - 0.007, _fp + 0.001, 0.008) | cut(_slab(0.114, 0.074, x, _zd - 0.002, -0.12, -0.07, 0.006))
+door_frames = join([_door(x) for x in _deck]) | mat("door_plastic", color=(0.10,0.10,0.115), roughness=0.22)
+windows = join([_slab(0.116, 0.076, x, _zd - 0.002, _fp - 0.0035, _fp - 0.0015, 0.006) for x in _deck]) | mat("glass", color=(0.90,0.93,0.95), roughness=0.02)
+door_text = join(_txt("DECK A  PLAYBACK", 0.006, _deck[0], _fp - 0.0068, _zd + 0.042), _txt("DECK B  RECORD/PLAY", 0.006, _deck[1], _fp - 0.0068, _zd + 0.042)) | mat("white_ink", color=(0.93,0.93,0.90), roughness=0.6, emissive=(0.9,0.9,0.85), emission=0.15)
+
+# ---------- piano keys ----------
+_zk = 0.101
+_keys_a = [_deck[0] + (i - 2) * 0.0235 for i in range(5)]     # play rew ff stop pause
+_keys_b = [_deck[1] + (i - 2.5) * 0.0222 for i in range(6)]   # rec play rew ff stop pause
+def _key(x, w) = _slab(w, 0.026, x, _zk, -0.106, -0.084, 0.0025)
+keys_silver = join([_key(x, 0.0208) for x in _keys_a], [_key(_keys_b[i], 0.0198) for i in range(1, 6)]) | mat("key_metal", color=(0.80,0.81,0.83), metallic=1, roughness=0.3)
+key_record = _key(_keys_b[0], 0.0198) | mat("red_plastic", color=(0.80,0.05,0.04), roughness=0.3)
+
+_yk = -0.106
+def _tri(s) = [(-0.0045 * s, -0.0055), (0.005 * s, 0), (-0.0045 * s, 0.0055)]
+def _small(s) = [(-0.0028 * s, -0.0045), (0.0032 * s, 0), (-0.0028 * s, 0.0045)]
+_square = [(-0.0042,-0.0042), (0.0042,-0.0042), (0.0042,0.0042), (-0.0042,0.0042)]
+_bar = [(-0.0014,-0.0048), (0.0014,-0.0048), (0.0014,0.0048), (-0.0014,0.0048)]
+def _icons(xs) = [_shape(_tri(1), xs[0], _yk, _zk), _shape(_small(-1), xs[1] - 0.0032, _yk, _zk), _shape(_small(-1), xs[1] + 0.0032, _yk, _zk), _shape(_small(1), xs[2] - 0.0032, _yk, _zk), _shape(_small(1), xs[2] + 0.0032, _yk, _zk), _shape(_square, xs[3], _yk, _zk), _shape(_bar, xs[4] - 0.0026, _yk, _zk), _shape(_bar, xs[4] + 0.0026, _yk, _zk)]
+key_icons = join(_icons(_keys_a), _icons(_keys_b[1:6])) | mat("ink", color=(0.05,0.05,0.06))
+rec_icon = cyl(0.0042, 0.0012, axis=y, segs=32, at=(_keys_b[0], _yk - 0.0006, _zk)) | mat("white_plastic", color=(0.95,0.95,0.93))
+
+key_names = join([_txt(n, 0.0052, x, _fp - 0.0001, 0.0755) for n, x in zip(["PLAY", "REW", "FF", "STOP", "PAUSE"], _keys_a)],
+                 [_txt(n, 0.0052, x, _fp - 0.0001, 0.0755) for n, x in zip(["REC", "PLAY", "REW", "FF", "STOP", "PAUSE"], _keys_b)],
+                 [_txt(n, 0.0058, x, _fp - 0.0001, 0.2918) for n, x in zip(["VOLUME", "BASS", "TREBLE", "BALANCE", "TUNING"], _kx)]) | mat("ink", color=(0.07,0.07,0.08))
+
+# ---------- lower strip ----------
+strip = _slab(0.344, 0.024, 0, 0.051, _fp - 0.0015, _fp + 0.001, 0.004) | mat("black_plastic", color=(0.03,0.03,0.035))
+strip_text = join(_txt("STEREO DOUBLE CASSETTE RECORDER", 0.0092, -0.026, _fp - 0.0014, 0.051), _txt("POWER", 0.0065, 0.132, _fp - 0.0014, 0.051)) | mat("white_ink", color=(0.93,0.93,0.90), roughness=0.6, emissive=(0.9,0.9,0.85), emission=0.15)
+power_led = sphere(0.0042, at=(0.158, _fp - 0.0015, 0.051)) | mat("led", color=(1,0.1,0.05), emissive=(1,0.08,0.03), emission=4)
+
+# ---------- handle and antenna ----------
+_path = [(-0.285, 0.01, 0.335), (-0.285, 0.01, 0.392), (-0.272, 0.01, 0.412), (-0.250, 0.01, 0.420), (0.250, 0.01, 0.420), (0.272, 0.01, 0.412), (0.285, 0.01, 0.392), (0.285, 0.01, 0.335)]
+handle = tube(_path, 0.011, segs=24) | mat("chrome", roughness=0.2)
+grip = cyl(0.0165, 0.30, axis=x, segs=40, at=(0, 0.01, 0.420)) | mat("rubber", color=(0.03,0.03,0.035), roughness=0.55)
+handle_bases = box(0.044, 0.036, 0.016, at=[(-0.285, 0.01, 0.355), (0.285, 0.01, 0.355)]) | fillet(all, 0.004, segs=3) | mat("black_plastic", color=(0.04,0.04,0.045))
+
+_a0 = (0.305, 0.055, 0.350)
+_a1 = (0.455, 0.075, 0.660)
+def _p(u) = (_a0[0] + (_a1[0] - _a0[0]) * u, _a0[1] + (_a1[1] - _a0[1]) * u, _a0[2] + (_a1[2] - _a0[2]) * u)
+antenna = join(tube([_p(0), _p(0.38)], 0.0055), tube([_p(0.36), _p(0.70)], 0.0040), tube([_p(0.68), _p(1.0)], 0.0028), sphere(0.0065, at=_p(1.0))) | mat("chrome", roughness=0.14)
+antenna_base = sphere(0.012, at=_p(0.01)) | mat("black_plastic", color=(0.04,0.04,0.045))
+
+# ---------- back ----------
+battery_door = _slab(0.30, 0.13, 0, 0.11, 0.083, 0.089, 0.01) | mat("battery_plastic", color=(0.09,0.09,0.10), roughness=0.45)
+back_vents = join([box(0.12, 0.004, 0.006) | move(x, 0.0855, 0.22 + i * 0.016) for x in [-0.19, 0.19] for i in range(6)], box(0.05, 0.004, 0.008) | move(0, 0.0895, 0.165)) | mat("vent", color=(0.01,0.01,0.012), roughness=0.8)
+
+# ---------- scene ----------
+ground(color=(0.42,0.27,0.17), roughness=0.45)
+world(top=(0.55,0.58,0.64), horizon=(0.80,0.74,0.68), bottom=(0.25,0.22,0.2), strength=0.55)
+light("area", at=(-0.9, -1.1, 1.3), look=(0, 0, 0.2), power=26, size=0.8)
+light("area", at=(1.3, -0.7, 0.6), look=(0, 0, 0.2), power=10, size=0.6, color=(1.0,0.9,0.8))
+light("area", at=(0.5, 0.8, 0.9), look=(0, 0, 0.25), power=14, size=0.4, color=(0.75,0.85,1.0))
+camera((0.56, -1.50, 0.68), (0.015, 0, 0.198), fov=33)
+render(size=(1800,1250), spp=96)
